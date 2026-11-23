@@ -1,3 +1,8 @@
 dbroad/docker-compose.yml
 target/dependency-check-report.html
 src/test/resources/sftp/
+dbroad/schemaspy/.*\.jar$
+.*localhost.*\.(properties|conf|template)$
+dbroad/conf/dev/flyway\.conf
+db/flyway\.properties
+src/test/resources/application-default\.properties\.template

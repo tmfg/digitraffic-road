@@ -54,7 +54,7 @@ jobs:
       - name: Set up QEMU
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@594f3bf4285d9ea8dc53c9a0c9c4092420091003 # v4.4.0
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:
@@ -87,7 +87,7 @@ jobs:
           output-file: nginx-sbom.json
       - name: Update nginx task-def
         id: update
-        uses: tmfg/digitraffic-actions@fac53ef1caa9cb07fbb5d40c2c1c3738ffa26702 # update-task-def/v2
+        uses: tmfg/digitraffic-actions@087d20448e70a48285e38327a03c9bac4f3d9f5c # update-task-def/v2
         with:
           task-def-file-name: road/${{ github.event.inputs.env }}-nginx
           family-name: road-${{ github.event.inputs.env }}-nginx
@@ -98,7 +98,7 @@ jobs:
           ci-repo-branch: ${{ github.event.inputs.config-repo-branch }}
           ci-ssh-key: ${{ secrets.CONFIG_REPO_SSH_KEY }}
       - name: Update nginx service
-        uses: tmfg/digitraffic-actions@565f5ac417ee66d4aee11bd40423664fd5ee82dc # ecs-service-update/v1
+        uses: tmfg/digitraffic-actions@96d9061cf3da206cf95cc559ca61168563e818f1 # ecs-service-update/v1
         with:
           aws-role: ${{ secrets.AWS_ROLE }}
           aws-region: ${{ secrets.AWS_REGION }}
