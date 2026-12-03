@@ -65,13 +65,13 @@ public interface DataUpdatedRepository extends JpaRepository<DataUpdated, Long> 
 
     @Query(value = """
        select max(modified)
-       from counting_site_data""", nativeQuery = true)
+       from cs2_data""", nativeQuery = true)
     Instant getCountingSiteDataLastUpdated();
 
     @Query(value = """
        select max(modified)
-       from counting_site_counter""", nativeQuery = true)
-    Instant getCountingSiteCounterLastUpdated();
+       from cs2_site""", nativeQuery = true)
+    Instant getCountingSiteSiteLastUpdated();
 
     @Query(value = """
            select si.id, si.source

@@ -309,7 +309,7 @@ public class DataStatusService {
     }
 
     private List<UpdateInfoDtoV1> getCoungingSiteInfos() {
-        // meta: user-types, domains, directions ja counters, user-types and directions are static
+        // meta: sites, domains, directions and travel-modes, directions and travel-modes are static
         // data: values
         final DataSourceInfoDtoV1 metadataInfo =
             dataUpdatedRepository.getDataSourceInfo(DataSource.COUNTING_SITE);
@@ -317,14 +317,14 @@ public class DataStatusService {
             dataUpdatedRepository.getDataSourceInfo(DataSource.COUNTING_SITE_DATA);
 
         final Instant staticMetadataUpdated = LocalDate.of(2022, 3, 1).atStartOfDay(ZoneId.systemDefault()).toInstant();
-        final Instant countersUpdated = dataUpdatedRepository.getCountingSiteCounterLastUpdated();
-        final Instant countersChecked = dataUpdatedRepository.findUpdatedTime(DataType.COUNTING_SITES_METADATA_CHECK);
+        final Instant sitesUpdated = dataUpdatedRepository.getCountingSiteSiteLastUpdated();
+        final Instant sitesChecked = dataUpdatedRepository.findUpdatedTime(DataType.COUNTING_SITES_METADATA_CHECK);
         final Instant domainsUpdated = dataUpdatedRepository.getCountingSiteDomainLastUpdated();
         final Instant dataUpdated = dataUpdatedRepository.getCountingSiteDataLastUpdated();
         final Instant dataChecked = dataUpdatedRepository.findUpdatedTime(DataType.COUNTING_SITES_DATA);
 
         return Arrays.asList(
-            new UpdateInfoDtoV1(ApiConstants.API_COUNTING_SITE_V2_SITES, countersUpdated, countersChecked,
+            new UpdateInfoDtoV1(ApiConstants.API_COUNTING_SITE_V2_SITES, sitesUpdated, sitesChecked,
                 metadataInfo.getUpdateInterval(), metadataInfo.getRecommendedFetchInterval()),
             UpdateInfoDtoV1.staticData(ApiConstants.API_COUNTING_SITE_V2_DIRECTIONS, staticMetadataUpdated),
             new UpdateInfoDtoV1(ApiConstants.API_COUNTING_SITE_V2_DOMAINS, domainsUpdated,

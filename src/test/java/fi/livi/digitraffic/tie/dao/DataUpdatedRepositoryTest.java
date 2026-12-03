@@ -103,6 +103,43 @@ public class DataUpdatedRepositoryTest extends AbstractJpaTest {
         assertPlusMinusMillis(noSubtypeTime, result, 500);
     }
 
+    @Test
+    public void getCountingSiteSiteLastUpdated() {
+        final Instant older = Instant.now().minusSeconds(100);
+        final Instant newer = Instant.now().minusSeconds(10);
+        insertCountingSite(1, older);
+        insertCountingSite(2, newer);
+
+        assertPlusMinusMillis(newer, dataUpdatedRepository.getCountingSiteSiteLastUpdated(), 500);
+    }
+
+    @Test
+    public void getCountingSiteDataLastUpdated() {
+        final Instant older = Instant.now().minusSeconds(100);
+        final Instant newer = Instant.now().minusSeconds(10);
+        insertCountingSiteData(older);
+        insertCountingSiteData(newer);
+
+        assertPlusMinusMillis(newer, dataUpdatedRepository.getCountingSiteDataLastUpdated(), 500);
+    }
+
+    private void insertCountingSite(final long id, final Instant modified) {
+        entityManager.createNativeQuery("""
+                INSERT INTO cs2_site(id, name, domain, latitude, longitude, granularity, directional, travel_modes, modified)
+                VALUES (?1, 'test', 'Fintraffic', 60.1, 24.9, 'PT1H', true, '{bike}', ?2)""")
+            .setParameter(1, id)
+            .setParameter(2, modified)
+            .executeUpdate();
+    }
+
+    private void insertCountingSiteData(final Instant modified) {
+        entityManager.createNativeQuery("""
+                INSERT INTO cs2_data(site_id, travel_mode, direction, data_timestamp, granularity, counts, modified)
+                VALUES (1, 'bike', 'inbound', ?1, 'PT1H', 1, ?1)""")
+            .setParameter(1, modified)
+            .executeUpdate();
+    }
+
     private void assertPlusMinusMillis(final Instant expected, final Instant actual, final long deltaMillis) {
         MatcherAssert.assertThat(actual.toEpochMilli(),
             CoreMatchers.allOf(Matchers.greaterThanOrEqualTo(expected.minusMillis(deltaMillis).toEpochMilli()),
