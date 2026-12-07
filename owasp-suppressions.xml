@@ -7,25 +7,13 @@
         Temporary suppressions, check and update these periodically
     -->
 
-    <suppress until="2026-11-01">
-        <notes><![CDATA[file name: httpcore5-5.4.2.jar]]></notes>
-        <packageUrl regex="true">^pkg:maven/org\.apache\.httpcomponents\.core5/httpcore5@.*$</packageUrl>
-        <cpe>cpe:/a:apache:httpcomponents_core</cpe>
-    </suppress>
-
-    <suppress until="2026-11-01">
-        <notes><![CDATA[file name: httpcore5-h2-5.4.2.jar]]></notes>
-        <packageUrl regex="true">^pkg:maven/org\.apache\.httpcomponents\.core5/httpcore5-h2@.*$</packageUrl>
-        <cpe>cpe:/a:apache:httpcomponents_core</cpe>
-    </suppress>
-
-    <suppress until="2027-02-01">
-        <notes><![CDATA[swagger-ui-5.32.2.jar: DOMPurify. Not exploitable here: swagger-ui does not use
-        IN_PLACE mode or setConfig, and only shows our own API spec. Remove when springdoc
-        brings swagger-ui >= 5.34.1.]]></notes>
+    <suppress until="2027-03-01">
+        <notes><![CDATA[swagger-ui-5.36.0.jar: DOMPurify 3.4.17. Not exploitable here: both CVEs need
+        SAFE_FOR_TEMPLATES, which swagger-ui does not use, and it only shows our own API spec.
+        Remove when swagger-ui brings DOMPurify >= 3.5.0.]]></notes>
         <packageUrl regex="true">^pkg:javascript/DOMPurify@.*$</packageUrl>
-        <cve>CVE-2026-116803</cve>
-        <cve>CVE-2026-65898</cve>
+        <cve>CVE-2026-140391</cve>
+        <cve>CVE-2026-144292</cve>
     </suppress>
 
     <!--

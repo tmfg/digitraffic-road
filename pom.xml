@@ -32,6 +32,8 @@
         <!-- TODO: Remove override when Spring Boot includes Artemis ≥2.57.0 -->
         <artemis.version>2.57.0</artemis.version>
         <proj4j.version>1.4.3</proj4j.version>
+        <!-- Also used in application.properties, see swagger-ui in dependencyManagement -->
+        <swagger-ui.version>5.36.0</swagger-ui.version>
         <org.jvnet.jaxb.version>4.0.12</org.jvnet.jaxb.version>
         <project.digitraffic-common-java.directory>lib/digitraffic-common-java
         </project.digitraffic-common-java.directory>
@@ -91,6 +93,14 @@
                 <version>${aws.sdk.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+            <!-- TODO: Remove this override, the swagger-ui.version property and springdoc.swagger-ui.version
+                 in application.properties when springdoc brings swagger-ui with DOMPurify >= 3.5.0.
+                 Overrides the swagger-ui version springdoc brings, to get DOMPurify fixes. -->
+            <dependency>
+                <groupId>org.webjars</groupId>
+                <artifactId>swagger-ui</artifactId>
+                <version>${swagger-ui.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
