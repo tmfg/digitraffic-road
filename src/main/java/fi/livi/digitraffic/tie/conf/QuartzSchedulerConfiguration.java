@@ -140,6 +140,7 @@ public class QuartzSchedulerConfiguration {
             }
         };
         factory.setOverwriteExistingJobs(true);
+        factory.setWaitForJobsToCompleteOnShutdown(true);
         factory.setDataSource(quartzDataSource);
         factory.setJobFactory(jobFactory);
         factory.setQuartzProperties(quartzProperties());

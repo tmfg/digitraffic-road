@@ -41,6 +41,10 @@ public class DatexII_3_NamespacePrefixMapper extends NamespacePrefixMapper {
 
     @Override
     public String getPreferredPrefix(final String namespaceUri, final String suggestion, final boolean requirePrefix) {
+        // Empty namespace (no-namespace elements/attributes) needs no prefix
+        if (namespaceUri == null || namespaceUri.isEmpty()) {
+            return suggestion == null ? "" : suggestion;
+        }
         final String maybePrefix = NAMESPACES.get(namespaceUri);
         if (maybePrefix == null && suggestion == null) {
             if (requirePrefix) {

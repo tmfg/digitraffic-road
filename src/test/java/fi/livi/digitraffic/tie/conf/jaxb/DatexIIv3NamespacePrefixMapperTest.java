@@ -32,6 +32,12 @@ public class DatexIIv3NamespacePrefixMapperTest {
         validateMapperAgainstResourceDirSchemas("classpath*:schemas/datex2/tms/3_7/xml/*.xsd");
     }
 
+    @Test
+    public void emptyNamespaceGetsEmptyPrefix() {
+        assertEquals("", mapper.getPreferredPrefix("", null, true));
+        assertEquals("", mapper.getPreferredPrefix(null, null, false));
+    }
+
     private void validateMapperAgainstResourceDirSchemas(final String resourceDir) throws Exception {
         final Map<String, String> namespaces =
                 DatexIINamespaceExtractor.extractNamespaces(resourceDir);
