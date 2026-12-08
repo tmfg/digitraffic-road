@@ -1,7 +1,7 @@
 # Checks daily that our copy of the Harja JSON schemas (src/main/resources/schemas/harja)
 # matches the schemas in the Harja repository's develop branch. If they differ, the job
-# fails and an alarm is sent to Slack. New values in the schemas (e.g. new task types)
-# would otherwise break parsing of Harja maintenance tracking data.
+# fails and an alarm is sent to Slack. Description texts are ignored. New values in the
+# schemas (e.g. new task types) would otherwise break parsing of Harja maintenance tracking data.
 name: Check Harja schemas
 on:
   schedule:
@@ -25,14 +25,16 @@ jobs:
         run: |
           # Same files and ref rewrites as in copy-harja-schemas.sh
           mkdir -p harja/entities
-          # Prints the full diff to the log and appends a short summary to summary.txt:
+          # Compares schemas ignoring "description" texts (documentation only) and key order.
+          # Prints the diff to the log and appends a short summary to summary.txt:
           # lines only in Harja are marked "new in Harja", lines only in our copy "only in ours".
           # Quotes are removed so the summary is safe to use in the Slack message.
           normalize() {
-            sed -E 's/["\\]//g; s/,$//; s/ +/ /g; s/^ //' "$1"
+            jq -S 'del(.. | select(type == "object") | .description | select(type == "string"))' "$1" \
+              | sed -E 's/["\\]//g; s/,$//; s/ +/ /g; s/^ //'
           }
           compare_file() {
-            if ! diff -u "$1" "$2"; then
+            if ! diff -u <(normalize "$1") <(normalize "$2"); then
               status=1
               { diff <(normalize "$1") <(normalize "$2") || true; } | { grep -E '^[<>]' || true; } \
                 | sed -E 's/^> /new in Harja: /; s/^< /only in ours: /' \
