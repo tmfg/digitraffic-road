@@ -29,14 +29,14 @@ jobs:
           # lines only in Harja are marked "new in Harja", lines only in our copy "only in ours".
           # Quotes are removed so the summary is safe to use in the Slack message.
           normalize() {
-            sed -E 's/["\\]//g; s/,$//; s/ +/ /g' "$1"
+            sed -E 's/["\\]//g; s/,$//; s/ +/ /g; s/^ //' "$1"
           }
           compare_file() {
             if ! diff -u "$1" "$2"; then
               status=1
               { diff <(normalize "$1") <(normalize "$2") || true; } | { grep -E '^[<>]' || true; } \
                 | sed -E 's/^> /new in Harja: /; s/^< /only in ours: /' \
-                | cut -c1-150 | sed "s/^/$3 - /" >> summary.txt
+                | awk '{ print (length($0) > 150) ? substr($0, 1, 147) "..." : $0 }' | sed "s/^/$3 - /" >> summary.txt
             fi
           }
           status=0
@@ -53,6 +53,15 @@ jobs:
           done
           if [ "${status}" -ne 0 ]; then
             echo "::error::Harja schemas differ from ${SCHEMA_DIR}. See ${SCHEMA_DIR}/README.md for how to update."
+          fi
+          if [ "${status}" -ne 0 ]; then
+            {
+              echo "### Harja schemas differ from our copy"
+              echo
+              echo "[Update instructions](https://github.com/tmfg/digitraffic-road-private/blob/master/src/main/resources/schemas/harja/README.md)"
+              echo
+              sed 's/^/- /' summary.txt
+            } >> "${GITHUB_STEP_SUMMARY}"
           fi
           {
             echo "summary<<EOF"
