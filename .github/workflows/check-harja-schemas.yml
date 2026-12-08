@@ -1,0 +1,70 @@
+# Checks daily that our copy of the Harja JSON schemas (src/main/resources/schemas/harja)
+# matches the schemas in the Harja repository's develop branch. If they differ, the job
+# fails and an alarm is sent to Slack. New values in the schemas (e.g. new task types)
+# would otherwise break parsing of Harja maintenance tracking data.
+name: Check Harja schemas
+on:
+  schedule:
+    - cron: "0 10 * * *"
+      timezone: "Europe/Helsinki"
+  workflow_dispatch:
+jobs:
+  check_harja_schemas:
+    if: github.repository != 'tmfg/digitraffic-road'
+    runs-on: ubuntu-26.04
+    env:
+      HARJA_RAW_URL: https://raw.githubusercontent.com/finnishtransportagency/harja/develop/resources/api/schemas
+      SCHEMA_DIR: src/main/resources/schemas/harja
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Downloads the same schema files that copy-harja-schemas.sh copies, applies the same
+      # $ref path rewrites and diffs them against our copies. Fails if any file differs.
+      - name: Compare schemas with Harja
+        id: compare
+        run: |
+          # Same files and ref rewrites as in copy-harja-schemas.sh
+          mkdir -p harja/entities
+          # Prints the full diff to the log and appends a short summary to summary.txt:
+          # lines only in Harja are marked "new in Harja", lines only in our copy "only in ours".
+          # Quotes are removed so the summary is safe to use in the Slack message.
+          normalize() {
+            sed -E 's/["\\]//g; s/,$//; s/ +/ /g' "$1"
+          }
+          compare_file() {
+            if ! diff -u "$1" "$2"; then
+              status=1
+              { diff <(normalize "$1") <(normalize "$2") || true; } | { grep -E '^[<>]' || true; } \
+                | sed -E 's/^> /new in Harja: /; s/^< /only in ours: /' \
+                | cut -c1-150 | sed "s/^/$3 - /" >> summary.txt
+            fi
+          }
+          status=0
+          : > summary.txt
+          for file in tyokoneenseurannan-kirjaus-request.schema.json.org tyokoneenseurannan-kirjaus-viivageometrialla-request.schema.json.org; do
+            curl --fail --silent --show-error "${HARJA_RAW_URL}/${file%.org}" \
+              | sed -e 's/file:resources\/api\/schemas\///' > "harja/${file}"
+            compare_file "${SCHEMA_DIR}/${file}" "harja/${file}" "${file}"
+          done
+          for file in otsikko organisaatio tunniste geometria-viivasijainti geometria-sijainti koordinaattisijainti viivageometriasijainti suoritettavat-tehtavat; do
+            curl --fail --silent --show-error "${HARJA_RAW_URL}/entities/${file}.schema.json" \
+              | sed -e 's/file:resources\/api\/schemas\/entities\///' > "harja/entities/${file}.schema.json"
+            compare_file "${SCHEMA_DIR}/entities/${file}.schema.json" "harja/entities/${file}.schema.json" "${file}"
+          done
+          if [ "${status}" -ne 0 ]; then
+            echo "::error::Harja schemas differ from ${SCHEMA_DIR}. See ${SCHEMA_DIR}/README.md for how to update."
+          fi
+          {
+            echo "summary<<EOF"
+            head -n 15 summary.txt
+            echo "EOF"
+          } >> "${GITHUB_OUTPUT}"
+          exit "${status}"
+      - name: Notify Slack
+        if: failure()
+        uses: tmfg/digitraffic-actions@4cdf78c4e7d654eaa1d8a6677bb7ea00d1bf1ca9 # slack-notify/v1
+        with:
+          status: failure
+          text: "*Road Harja schemas differ from Harja develop branch.* <https://github.com/tmfg/digitraffic-road-private/blob/master/src/main/resources/schemas/harja/README.md|Update instructions>\n${{ steps.compare.outputs.summary }}"
+          fields: repo, job, took
+          webhook-url: ${{ secrets.SLACK_ALARMS_WEBHOOK_URL }}
