@@ -214,7 +214,7 @@ public class MaintenanceTrackingDao {
             "WHERE tracking.id = :id\n" +
             "  AND domain.source IS NOT NULL";
         final MapSqlParameterSource paramSource = new MapSqlParameterSource()
-            .addValue("id", id, Types.NUMERIC);
+            .addValue("id", id, Types.BIGINT);
 
         return jdbcTemplate.query(QUERY_SQL,paramSource, (final ResultSet rs) -> {
             if (rs.next()) {
