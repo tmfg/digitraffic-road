@@ -62,4 +62,20 @@ public class TmsFreeFlowSpeedRepositoryTest extends AbstractServiceTest {
         assertEquals(VVAPAAS1, ffs.getFreeFlowSpeed1());
         assertEquals(VVAPAAS2, ffs.getFreeFlowSpeed2());
     }
+
+    @Test
+    public void getTmsFreeFlowSpeedsByRoadStationNaturalIdIgnoresObsoleteStationWithSameNaturalId() {
+        final TmsStation obsolete = TestUtils.generateDummyTmsStation("obsolete");
+        obsolete.getRoadStation().setNaturalId(tms.getRoadStationNaturalId());
+        obsolete.setNaturalId(tms.getNaturalId());
+        obsolete.makeObsolete();
+        entityManager.persist(obsolete);
+        entityManager.flush();
+        TestUtils.commitAndEndTransactionAndStartNew(); // Native queries must see commits
+
+        final TmsFreeFlowSpeedDto ffs =
+            freeFlowSpeedService.getTmsFreeFlowSpeedsByRoadStationNaturalId(tms.getRoadStationNaturalId());
+        assertEquals(VVAPAAS1, ffs.getFreeFlowSpeed1());
+        assertEquals(VVAPAAS2, ffs.getFreeFlowSpeed2());
+    }
 }

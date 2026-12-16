@@ -36,7 +36,7 @@ public interface TmsFreeFlowSpeedRepository extends JpaRepository<TmsFreeFlowSpe
         INNER JOIN road_station rs ON rs.id = tms.road_station_id
         LEFT OUTER JOIN free_flow_speed AS free_flow_speed1 ON free_flow_speed1.name = 'VVAPAAS1' AND free_flow_speed1.road_station_id = tms.road_station_id
         LEFT OUTER JOIN free_flow_speed AS free_flow_speed2 ON free_flow_speed2.name = 'VVAPAAS2' AND free_flow_speed2.road_station_id = tms.road_station_id
-        WHERE rs.is_public = true
+        WHERE rs.publishable = true
         """;
 
     // sync = true -> With a same cache key only the first request will be processed and another will wait for the result for the first one

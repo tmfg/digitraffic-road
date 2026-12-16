@@ -72,9 +72,9 @@ public class TmsStationMetadataWebServiceV1 {
     public List<TmsStation> findPublishableStations(final RoadStationState roadStationState) {
         return switch (roadStationState) {
             case ACTIVE -> tmsStationRepository.findByRoadStationPublishableIsTrueOrderByRoadStation_NaturalId();
-            case REMOVED -> tmsStationRepository.findByRoadStationIsPublicIsTrueAndRoadStationCollectionStatusIsOrderByRoadStation_NaturalId
+            case REMOVED -> tmsStationRepository.findPublicStationsByCollectionStatusNotReplacedByActiveStation
                     (CollectionStatus.REMOVED_PERMANENTLY);
-            case ALL -> tmsStationRepository.findByRoadStationIsPublicIsTrueOrderByRoadStation_NaturalId();
+            case ALL -> tmsStationRepository.findPublicStationsNotReplacedByActiveStation();
         };
     }
 

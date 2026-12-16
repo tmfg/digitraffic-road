@@ -22,15 +22,40 @@ public interface TmsStationRepository extends JpaRepository<TmsStation, Long> {
 
     @QueryHints(@QueryHint(name = "org.hibernate.fetchSize", value = "1000"))
     @EntityGraph(attributePaths = {"roadStation", "roadStation.roadAddress"})
-    List<TmsStation> findByRoadStationIsPublicIsTrueAndRoadStationCollectionStatusIsOrderByRoadStation_NaturalId(final CollectionStatus collectionStatus);
+    @Query("""
+            select tms from TmsStation tms
+            join tms.roadStation rs
+            where rs.isPublic = true
+              and (rs.obsoleteDate is null or not exists (
+                  select active.id from RoadStation active
+                  where active.type = rs.type
+                    and active.naturalId = rs.naturalId
+                    and active.obsoleteDate is null
+              ))
+            order by rs.naturalId
+            """)
+    List<TmsStation> findPublicStationsNotReplacedByActiveStation();
+
+    @QueryHints(@QueryHint(name = "org.hibernate.fetchSize", value = "1000"))
+    @EntityGraph(attributePaths = {"roadStation", "roadStation.roadAddress"})
+    @Query("""
+            select tms from TmsStation tms
+            join tms.roadStation rs
+            where rs.isPublic = true
+              and rs.collectionStatus = :collectionStatus
+              and (rs.obsoleteDate is null or not exists (
+                  select active.id from RoadStation active
+                  where active.type = rs.type
+                    and active.naturalId = rs.naturalId
+                    and active.obsoleteDate is null
+              ))
+            order by rs.naturalId
+            """)
+    List<TmsStation> findPublicStationsByCollectionStatusNotReplacedByActiveStation(final CollectionStatus collectionStatus);
 
     @QueryHints(@QueryHint(name = "org.hibernate.fetchSize", value = "1000"))
     @EntityGraph(attributePaths = {"roadStation", "roadStation.roadAddress"})
     List<TmsStation> findByRoadStationPublishableIsTrueOrderByRoadStation_NaturalId();
-
-    @QueryHints(@QueryHint(name = "org.hibernate.fetchSize", value = "1000"))
-    @EntityGraph(attributePaths = {"roadStation", "roadStation.roadAddress"})
-    List<TmsStation> findByRoadStationIsPublicIsTrueOrderByRoadStation_NaturalId();
 
     @EntityGraph(attributePaths = {"roadStation", "roadStation.roadAddress"})
     TmsStation findByRoadStationPublishableIsTrueAndRoadStation_NaturalId(final long roadStationNaturalId);

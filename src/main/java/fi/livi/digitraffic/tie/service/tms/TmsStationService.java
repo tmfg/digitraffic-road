@@ -116,7 +116,6 @@ public class TmsStationService extends AbstractTmsStationAttributeUpdater {
 
         // Update RoadStation
         final boolean updated = updateRoadStationAttributes(from, to.getRoadStation());
-        to.setObsoleteDate(to.getRoadStation().getObsoleteDate());
 
         return updated ||
             hash != HashCodeBuilder.reflectionHashCode(to);
@@ -127,6 +126,7 @@ public class TmsStationService extends AbstractTmsStationAttributeUpdater {
         return tmsStationRepository.findByLotjuId(lotjuId);
     }
 
+    /** Database index road_station_tms_number_ui uses the same conversion. Keep them in sync. */
     private static Long convertToTmsNaturalId(final Integer roadStationVanhaId) {
         return roadStationVanhaId == null ?
                null :

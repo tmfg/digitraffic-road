@@ -4,7 +4,10 @@ import static fi.livi.digitraffic.test.util.AssertUtil.assertCollectionSize;
 import static fi.livi.digitraffic.tie.controller.RoadStationState.ACTIVE;
 import static fi.livi.digitraffic.tie.controller.RoadStationState.ALL;
 import static fi.livi.digitraffic.tie.controller.RoadStationState.REMOVED;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -81,5 +84,64 @@ public class WeatherStationMetadataWebServiceV1Test extends AbstractWebServiceTe
         final WeatherStationFeatureDetailedV1 tmsStation = weatherStationMetadataWebServiceV1.getWeatherStationById(rsNaturalId);
 
         assertNotNull(tmsStation);
+    }
+
+    @Test
+    public void getWeatherStationByIdReturnsReplacementWhenOldStationHasSameNaturalId() {
+        final var replacement = TestUtils.generateDummyWeatherStation("replacement");
+        final var obsolete = TestUtils.generateDummyWeatherStation("obsolete");
+        final Long naturalId = replacement.getRoadStationNaturalId();
+        obsolete.getRoadStation().setNaturalId(naturalId);
+        obsolete.getRoadStation().makeObsolete();
+        obsolete.getRoadStation().setCollectionStatus(CollectionStatus.REMOVED_PERMANENTLY);
+        entityManager.persist(obsolete);
+        entityManager.persist(replacement);
+        entityManager.flush();
+
+        final WeatherStationFeatureDetailedV1 result = weatherStationMetadataWebServiceV1.getWeatherStationById(naturalId);
+
+        assertEquals(replacement.getRoadStation().getName(), result.getProperties().getName());
+    }
+
+    @Test
+    public void stationListsExcludeReplacedWeatherStationButKeepReplacement() {
+        final var replacement = TestUtils.generateDummyWeatherStation("replacement");
+        final var obsolete = TestUtils.generateDummyWeatherStation("obsolete");
+        final Long naturalId = replacement.getRoadStationNaturalId();
+        obsolete.getRoadStation().setNaturalId(naturalId);
+        obsolete.getRoadStation().makeObsolete();
+        obsolete.getRoadStation().setCollectionStatus(CollectionStatus.REMOVED_PERMANENTLY);
+        entityManager.persist(obsolete);
+        entityManager.persist(replacement);
+        entityManager.flush();
+
+        final var allStations = weatherStationMetadataWebServiceV1.findAllPublishableWeatherStationsAsSimpleFeatureCollection(false, ALL);
+        final var removedStations = weatherStationMetadataWebServiceV1.findAllPublishableWeatherStationsAsSimpleFeatureCollection(false, REMOVED);
+        final var matchingAllStations = allStations.getFeatures().stream()
+                .filter(feature -> naturalId.equals(feature.getProperties().id))
+                .toList();
+
+        assertEquals(1, matchingAllStations.size());
+        assertEquals(replacement.getRoadStation().getName(), matchingAllStations.getFirst().getProperties().getName());
+        assertFalse(removedStations.getFeatures().stream()
+                .anyMatch(feature -> naturalId.equals(feature.getProperties().id)));
+    }
+
+    @Test
+    public void stationListsKeepObsoleteWeatherStationWithoutReplacement() {
+        final var obsolete = TestUtils.generateDummyWeatherStation("obsolete");
+        final Long naturalId = obsolete.getRoadStationNaturalId();
+        obsolete.getRoadStation().makeObsolete();
+        obsolete.getRoadStation().setCollectionStatus(CollectionStatus.REMOVED_PERMANENTLY);
+        entityManager.persist(obsolete);
+        entityManager.flush();
+
+        final var allStations = weatherStationMetadataWebServiceV1.findAllPublishableWeatherStationsAsSimpleFeatureCollection(false, ALL);
+        final var removedStations = weatherStationMetadataWebServiceV1.findAllPublishableWeatherStationsAsSimpleFeatureCollection(false, REMOVED);
+
+        assertTrue(allStations.getFeatures().stream()
+                .anyMatch(feature -> naturalId.equals(feature.getProperties().id)));
+        assertTrue(removedStations.getFeatures().stream()
+                .anyMatch(feature -> naturalId.equals(feature.getProperties().id)));
     }
 }

@@ -29,15 +29,36 @@ public interface WeatherStationRepository extends JpaRepository<WeatherStation, 
 
     @QueryHints(@QueryHint(name = "org.hibernate.fetchSize", value = "1000"))
     @EntityGraph(attributePaths = {"roadStation", "roadStation.roadAddress"})
-    WeatherStation findByRoadStationIsPublicIsTrueAndRoadStation_NaturalId(final Long naturalId);
+    @Query("""
+            select ws from WeatherStation ws
+            join ws.roadStation rs
+            where rs.isPublic = true
+              and (rs.obsoleteDate is null or not exists (
+                  select active.id from RoadStation active
+                  where active.type = rs.type
+                    and active.naturalId = rs.naturalId
+                    and active.obsoleteDate is null
+              ))
+            order by rs.naturalId
+            """)
+    List<WeatherStation> findPublicStationsNotReplacedByActiveStation();
 
     @QueryHints(@QueryHint(name = "org.hibernate.fetchSize", value = "1000"))
     @EntityGraph(attributePaths = {"roadStation", "roadStation.roadAddress"})
-    List<WeatherStation> findByRoadStationIsPublicIsTrueAndRoadStationCollectionStatusIsOrderByRoadStation_NaturalId(final CollectionStatus removedPermanently);
-
-    @QueryHints(@QueryHint(name = "org.hibernate.fetchSize", value = "1000"))
-    @EntityGraph(attributePaths = {"roadStation", "roadStation.roadAddress"})
-    List<WeatherStation> findByRoadStationIsPublicIsTrueOrderByRoadStation_NaturalId();
+    @Query("""
+            select ws from WeatherStation ws
+            join ws.roadStation rs
+            where rs.isPublic = true
+              and rs.collectionStatus = :collectionStatus
+              and (rs.obsoleteDate is null or not exists (
+                  select active.id from RoadStation active
+                  where active.type = rs.type
+                    and active.naturalId = rs.naturalId
+                    and active.obsoleteDate is null
+              ))
+            order by rs.naturalId
+            """)
+    List<WeatherStation> findPublicStationsByCollectionStatusNotReplacedByActiveStation(final CollectionStatus collectionStatus);
 
     WeatherStation findByRoadStation_NaturalIdAndRoadStationPublishableIsTrue(final long roadStationNaturalId);
 

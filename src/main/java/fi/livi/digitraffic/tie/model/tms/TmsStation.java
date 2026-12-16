@@ -3,7 +3,6 @@ package fi.livi.digitraffic.tie.model.tms;
 import static fi.livi.digitraffic.tie.model.roadstation.RoadStationType.*;
 
 import java.time.Instant;
-import java.time.LocalDate;
 
 import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.Fetch;
@@ -46,8 +45,6 @@ public class TmsStation extends ReadOnlyCreatedAndModifiedFields {
     private Long lotjuId;
 
     private String name;
-
-    private LocalDate obsoleteDate;
 
     @Column(name="DIRECTION_1_MUNICIPALITY")
     private String direction1Municipality;
@@ -124,14 +121,6 @@ public class TmsStation extends ReadOnlyCreatedAndModifiedFields {
         this.name = name;
     }
 
-    public LocalDate getObsoleteDate() {
-        return obsoleteDate;
-    }
-
-    public void setObsoleteDate(final LocalDate obsoleteDate) {
-        this.obsoleteDate = obsoleteDate;
-    }
-
     public RoadStation getRoadStation() {
         return roadStation;
     }
@@ -143,18 +132,10 @@ public class TmsStation extends ReadOnlyCreatedAndModifiedFields {
      */
     public boolean makeObsolete() {
         if (roadStation == null) {
-            log.error("Cannot obsolete TmsStation (" + getId() + ", lotjuId " + getLotjuId() + ") with null roadstation");
-            if (getObsoleteDate() == null) {
-                setObsoleteDate(LocalDate.now());
-                return true;
-            }
-        } else {
-            final boolean changed = roadStation.makeObsolete();
-            final LocalDate prevValue = getObsoleteDate();
-            setObsoleteDate(roadStation.getObsoleteDate());
-            return changed || !prevValue.equals(getObsoleteDate());
+            log.error("Cannot obsolete TmsStation ({}, lotjuId {}) with null roadstation", getId(), getLotjuId());
+            return false;
         }
-        return false;
+        return roadStation.makeObsolete();
     }
 
     public String getDirection1Municipality() {

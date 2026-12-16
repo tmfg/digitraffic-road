@@ -4,7 +4,10 @@ import static fi.livi.digitraffic.test.util.AssertUtil.assertCollectionSize;
 import static fi.livi.digitraffic.tie.controller.RoadStationState.ACTIVE;
 import static fi.livi.digitraffic.tie.controller.RoadStationState.ALL;
 import static fi.livi.digitraffic.tie.controller.RoadStationState.REMOVED;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -81,5 +84,48 @@ public class TmsStationMetadataWebServiceV1Test extends AbstractWebServiceTest {
         final TmsStationFeatureDetailedV1 tmsStation = tmsStationMetadataWebServiceV1.getTmsStationById(rsNaturalId);
 
         assertNotNull(tmsStation);
+    }
+
+    @Test
+    public void stationListsExcludeReplacedTmsStationButKeepReplacement() {
+        final var replacement = TestUtils.generateDummyTmsStation("replacement");
+        final var obsolete = TestUtils.generateDummyTmsStation("obsolete");
+        final Long naturalId = replacement.getRoadStationNaturalId();
+        obsolete.getRoadStation().setNaturalId(naturalId);
+        obsolete.setNaturalId(replacement.getNaturalId());
+        obsolete.getRoadStation().makeObsolete();
+        obsolete.getRoadStation().setCollectionStatus(CollectionStatus.REMOVED_PERMANENTLY);
+        entityManager.persist(obsolete);
+        entityManager.persist(replacement);
+        entityManager.flush();
+
+        final var allStations = tmsStationMetadataWebServiceV1.findAllPublishableTmsStationsAsSimpleFeatureCollection(false, ALL);
+        final var removedStations = tmsStationMetadataWebServiceV1.findAllPublishableTmsStationsAsSimpleFeatureCollection(false, REMOVED);
+        final var matchingAllStations = allStations.getFeatures().stream()
+                .filter(feature -> naturalId.equals(feature.getProperties().id))
+                .toList();
+
+        assertEquals(1, matchingAllStations.size());
+        assertEquals(replacement.getRoadStation().getName(), matchingAllStations.getFirst().getProperties().getName());
+        assertFalse(removedStations.getFeatures().stream()
+                .anyMatch(feature -> naturalId.equals(feature.getProperties().id)));
+    }
+
+    @Test
+    public void stationListsKeepObsoleteTmsStationWithoutReplacement() {
+        final var obsolete = TestUtils.generateDummyTmsStation("obsolete");
+        final Long naturalId = obsolete.getRoadStationNaturalId();
+        obsolete.getRoadStation().makeObsolete();
+        obsolete.getRoadStation().setCollectionStatus(CollectionStatus.REMOVED_PERMANENTLY);
+        entityManager.persist(obsolete);
+        entityManager.flush();
+
+        final var allStations = tmsStationMetadataWebServiceV1.findAllPublishableTmsStationsAsSimpleFeatureCollection(false, ALL);
+        final var removedStations = tmsStationMetadataWebServiceV1.findAllPublishableTmsStationsAsSimpleFeatureCollection(false, REMOVED);
+
+        assertTrue(allStations.getFeatures().stream()
+                .anyMatch(feature -> naturalId.equals(feature.getProperties().id)));
+        assertTrue(removedStations.getFeatures().stream()
+                .anyMatch(feature -> naturalId.equals(feature.getProperties().id)));
     }
 }

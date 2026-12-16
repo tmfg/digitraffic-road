@@ -51,7 +51,7 @@ public class WeatherStationMetadataWebServiceV1 {
 
     @Transactional(readOnly = true)
     public WeatherStationFeatureDetailedV1 getWeatherStationById(final Long id) {
-        final WeatherStation station = weatherStationRepository.findByRoadStationIsPublicIsTrueAndRoadStation_NaturalId(id);
+        final WeatherStation station = weatherStationRepository.findByRoadStation_NaturalIdAndRoadStationPublishableIsTrue(id);
         if(station == null) {
             throw new ObjectNotFoundException(WeatherStation.class, id);
         }
@@ -62,9 +62,9 @@ public class WeatherStationMetadataWebServiceV1 {
     private List<WeatherStation> findPublishableStations(final RoadStationState roadStationState) {
         return switch (roadStationState) {
             case ACTIVE -> weatherStationRepository.findByRoadStationPublishableIsTrueOrderByRoadStation_NaturalId();
-            case REMOVED -> weatherStationRepository.findByRoadStationIsPublicIsTrueAndRoadStationCollectionStatusIsOrderByRoadStation_NaturalId
+            case REMOVED -> weatherStationRepository.findPublicStationsByCollectionStatusNotReplacedByActiveStation
                     (CollectionStatus.REMOVED_PERMANENTLY);
-            case ALL -> weatherStationRepository.findByRoadStationIsPublicIsTrueOrderByRoadStation_NaturalId();
+            case ALL -> weatherStationRepository.findPublicStationsNotReplacedByActiveStation();
             default -> throw new IllegalArgumentException();
         };
     }

@@ -311,6 +311,8 @@ public class TestUtils {
             final Integer random = getRandomId(MIN_LOTJU_ID, MAX_LOTJU_ID);
             if (!usedLotjuIds.contains(random)) {
                 usedLotjuIds.add(random);
+                // Reserve the id that gives the same TMS number, see index road_station_tms_number_ui
+                usedLotjuIds.add(random > 23000 ? random - 23000 : random + 23000);
                 return random;
             }
         }
