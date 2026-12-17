@@ -12,6 +12,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cache.Cache;
 import org.springframework.cache.caffeine.CaffeineCache;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Service;
@@ -21,6 +22,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 
 import static fi.livi.digitraffic.tie.conf.amazon.WeathercamS3Properties.getPresetIdFromImageName;
@@ -62,7 +64,7 @@ public class CameraImageThumbnailService {
                     // This ensures that concurrent requests for the same image while it's being processed
                     // will wait on the same CompletableFuture instead of triggering multiple resizes.
                     // Async version of the cache
-                    return thumbnailCache.get(cacheKey, () ->
+                    return getFromCache(cacheKey, () ->
                             CompletableFuture.supplyAsync(() -> {
                                 final StopWatch sw = StopWatch.createStarted();
                                 int originalSizeBytes = -1;
@@ -103,6 +105,17 @@ public class CameraImageThumbnailService {
                             }, thumbnailExecutor)
                     );
                 });
+    }
+
+    private CompletableFuture<byte[]> getFromCache(final String cacheKey,
+                                                   final Callable<CompletableFuture<byte[]>> createThumbnail) {
+        try {
+            return thumbnailCache.get(cacheKey, createThumbnail);
+        } catch (final Cache.ValueRetrievalException e) {
+            // Spring's cache wraps the RejectedExecutionException thrown when the thumbnail queue is full.
+            // The controller needs the original exception to answer 429 instead of 500.
+            throw e.getCause() instanceof final RuntimeException cause ? cause : e;
+        }
     }
 
     public static BufferedImage resizeImageByPercentage(final BufferedImage originalImage, final double resizeFactor)
