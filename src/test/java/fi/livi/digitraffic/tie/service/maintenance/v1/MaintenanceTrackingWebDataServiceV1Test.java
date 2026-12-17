@@ -73,6 +73,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import com.github.benmanes.caffeine.cache.stats.CacheStats;
 
 import fi.livi.digitraffic.common.util.ThreadUtil;
@@ -664,6 +665,89 @@ public class MaintenanceTrackingWebDataServiceV1Test extends AbstractRestWebTest
             findMaintenanceTrackings(null, null, null, null, Sets.newHashSet(STATE_ROADS_DOMAIN)).getFeatures();
 
         assertCollectionSize(1, features);
+    }
+
+    @Test
+    public void trackingWithInvalidGeometryIsSkipped() {
+        final Instant start = getTimeHoursInPast(1).plus(30, ChronoUnit.MINUTES);
+        testHelper.saveTrackingDataAsObservations(createMaintenanceTrackingWithLineString(start, 10, 1, 1, createWorkMachines(1), ASFALTOINTI));
+        testHelper.saveTrackingDataAsObservations(createMaintenanceTrackingWithLineString(start, 10, 2, 1, createWorkMachines(1), AURAUS_JA_SOHJONPOISTO));
+        testHelper.handleUnhandledWorkMachineObservations(1000);
+        flushCommitEndTransactionAndStartNew(entityManager);
+
+        final Set<String> domains = Sets.newHashSet(STATE_ROADS_DOMAIN);
+        final List<MaintenanceTrackingFeatureV1> valid = findMaintenanceTrackings(null, null, null, null, domains).getFeatures();
+        assertTrue(valid.size() > 1);
+
+        // Coordinates that are not WGS84 are invalid
+        entityManager.createNativeQuery(
+            "UPDATE maintenance_tracking SET geometry = ST_SetSRID(ST_MakeLine(ST_MakePoint(7000000, 385000, 0), ST_MakePoint(7000100, 385100, 0)), 4326)"
+            + " WHERE id = " + valid.getFirst().getProperties().id).executeUpdate();
+        flushCommitEndTransactionAndStartNew(entityManager);
+        cacheManager.getCacheNames().forEach(name -> Objects.requireNonNull(cacheManager.getCache(name)).clear());
+
+        assertEquals(valid.size() - 1, findMaintenanceTrackings(null, null, null, null, domains).getFeatures().size());
+        final long invalidId = valid.getFirst().getProperties().id;
+        assertThrows(ObjectNotFoundException.class, () -> maintenanceTrackingWebDataServiceV1.getMaintenanceTrackingById(invalidId));
+    }
+
+    @Test
+    public void trackingWithInvalidPointIsSkipped() {
+        final Instant start = getTimeHoursInPast(1).plus(30, ChronoUnit.MINUTES);
+        testHelper.saveTrackingDataAsObservations(createMaintenanceTrackingWithLineString(start, 10, 1, 1, createWorkMachines(1), ASFALTOINTI));
+        testHelper.saveTrackingDataAsObservations(createMaintenanceTrackingWithLineString(start, 10, 2, 1, createWorkMachines(1), AURAUS_JA_SOHJONPOISTO));
+        testHelper.handleUnhandledWorkMachineObservations(1000);
+        flushCommitEndTransactionAndStartNew(entityManager);
+
+        final Set<String> domains = Sets.newHashSet(STATE_ROADS_DOMAIN);
+        final List<MaintenanceTrackingFeatureV1> validRoutes = findMaintenanceTrackings(null, null, null, null, domains).getFeatures();
+        final int validLatestCount = findLatestMaintenanceTrackings(null, null).getFeatures().size();
+        assertTrue(validRoutes.size() > 1);
+        assertTrue(validLatestCount > 0);
+
+        // Coordinates that are not WGS84 are invalid also in a point
+        final long id = validRoutes.getFirst().getProperties().id;
+        entityManager.createNativeQuery(
+            "UPDATE maintenance_tracking SET geometry = ST_SetSRID(ST_MakePoint(7000000, 385000, 0), 4326) WHERE id = " + id).executeUpdate();
+        entityManager.createNativeQuery(
+            "UPDATE maintenance_tracking SET last_point = ST_SetSRID(ST_MakePoint(7000000, 385000, 0), 4326)").executeUpdate();
+        flushCommitEndTransactionAndStartNew(entityManager);
+        cacheManager.getCacheNames().forEach(name -> Objects.requireNonNull(cacheManager.getCache(name)).clear());
+
+        assertEquals(validRoutes.size() - 1, findMaintenanceTrackings(null, null, null, null, domains).getFeatures().size());
+        assertThrows(ObjectNotFoundException.class, () -> maintenanceTrackingWebDataServiceV1.getMaintenanceTrackingById(id));
+        assertEquals(0, findLatestMaintenanceTrackings(null, null).getFeatures().size());
+    }
+
+    private static final JsonMapper JSON_MAPPER = JsonMapper.builder().build();
+
+    private static String coordinatesJson(final Object geometry) {
+        final String json = JSON_MAPPER.writeValueAsString(geometry);
+        final int start = json.indexOf("\"coordinates\":") + "\"coordinates\":".length();
+        return json.substring(start, json.lastIndexOf(']') + 1);
+    }
+
+    @Test
+    public void coordinatesAreReturnedAsStoredInDatabase() throws JacksonException {
+        final Instant start = getTimeHoursInPast(1).plus(30, ChronoUnit.MINUTES);
+        testHelper.saveTrackingDataAsObservations(createMaintenanceTrackingWithLineString(start, 10, 1, 1, createWorkMachines(1), ASFALTOINTI));
+        testHelper.handleUnhandledWorkMachineObservations(1000);
+        flushCommitEndTransactionAndStartNew(entityManager);
+
+        final Set<String> domains = Sets.newHashSet(STATE_ROADS_DOMAIN);
+        final long id = findMaintenanceTrackings(null, null, null, null, domains).getFeatures().getFirst().getProperties().id;
+
+        entityManager.createNativeQuery(
+            "UPDATE maintenance_tracking SET geometry = ST_GeomFromText('LINESTRING Z (22.875714 60.86236 0, 22.875839 60.861668 12.5, 29.1 62 231, -0.000001 0.5 1.25)', 4326)"
+            + " WHERE id = " + id).executeUpdate();
+        flushCommitEndTransactionAndStartNew(entityManager);
+        cacheManager.getCacheNames().forEach(name -> Objects.requireNonNull(cacheManager.getCache(name)).clear());
+
+        final String expected = "[[22.875714,60.862360,0.000000],[22.875839,60.861668,12.500000],[29.100000,62.000000,231.000000],[-0.000001,0.500000,1.250000]]";
+        final MaintenanceTrackingFeatureV1 fromList = findMaintenanceTrackings(null, null, null, null, domains).getFeatures().stream()
+            .filter(feature -> feature.getProperties().id == id).findFirst().orElseThrow();
+        assertEquals(expected, coordinatesJson(fromList.getGeometry()));
+        assertEquals(expected, coordinatesJson(maintenanceTrackingWebDataServiceV1.getMaintenanceTrackingById(id).getGeometry()));
     }
 
     @Test

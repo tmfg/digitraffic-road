@@ -64,12 +64,12 @@ public class MetadataFileFetcher {
         final URL url = getLatestUrl();
         final LatestReader reader = new LatestReader();
 
-        log.info("method=getLatestVersions reading latest from url={}", url);
+        log.info("method=getLatestVersions reading latest from url_full={}", url);
 
         try {
             reader.read(createStreamFromUrl(url), url.getFile());
         } catch (final IOException e) {
-            log.error("method=getLatestVersions error reading latest versions from url={}", url, e);
+            log.error("method=getLatestVersions error reading latest versions from url_full={}", url, e);
         }
 
         return reader.getLatestMetadataVersions();
@@ -79,7 +79,7 @@ public class MetadataFileFetcher {
     private MetadataFileEntry getLocationsFileEntry(final URL url) throws IOException {
         final File destination = getLocationsZipDestination();
 
-        log.info("method=getLocationsFileEntry reading locations from url={}", url);
+        log.info("method=getLocationsFileEntry reading locations from url_full={}", url);
 
         try {
             downloadToTemp(url, destination);
@@ -90,7 +90,7 @@ public class MetadataFileFetcher {
     }
 
     private File downloadToTemp(final URL url, final File destination) throws IOException {
-        log.info("method=downloadToTemp url={}", url);
+        log.info("method=downloadToTemp url_full={}", url);
         FileUtils.copyToFile(createStreamFromUrl(url), destination);
         return destination;
     }

@@ -136,8 +136,9 @@ public class MaintenanceTrackingWebDataServiceV1 {
                 createdAfter, createdBefore,
                 normalizedArea, convertTasksToStringSetOrNull(taskIds), normalizedDomains);
 
-        log.info("method=findMaintenanceTrackings with params area {} endFrom {} endBefore {} createdAfter {} createdBefore {} domains {} foundCount {} tookMs={}",
-                 normalizedArea, endFrom, endBefore, createdAfter, createdBefore, normalizedDomains, found.size(), start.getDuration().toMillis());
+        log.info("method=findMaintenanceTrackings count={} tookMs={} area {} endFrom {} endBefore {} createdAfter {} createdBefore {} usedEndFrom {} usedEndBefore {} domains {}",
+                 found.size(), start.getDuration().toMillis(), normalizedArea, endFrom, endBefore, createdAfter, createdBefore,
+                 fromTo.getLeft(), fromTo.getRight(), normalizedDomains);
 
         return new MaintenanceTrackingFeatureCollectionV1(lastUpdated, found);
     }

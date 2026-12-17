@@ -59,6 +59,16 @@ public class PostgisGeometryUtilsWkbTest {
     }
 
     @Test
+    void lineStringWithNaNAltitudeGetsZeroAltitude() {
+        final org.locationtech.jts.geom.LineString jtsLineString = GeometryConstants.JTS_GEOMETRY_FACTORY.createLineString(
+            new Coordinate[] { new Coordinate(25.1, 60.1, 1.0), new Coordinate(25.2, 60.2, Double.NaN) });
+
+        final LineString lineString = PostgisGeometryUtils.convertWkbToGeoJSONGeometry(toWkb(jtsLineString, 3));
+
+        assertEquals(java.util.List.of(java.util.List.of(25.1, 60.1, 1.0), java.util.List.of(25.2, 60.2, 0.0)), lineString.getCoordinates());
+    }
+
+    @Test
     void multiLineString() {
         final org.locationtech.jts.geom.LineString first = PostgisGeometryUtils.createLineStringWithZ(
             new java.util.ArrayList<>(java.util.List.of(new Coordinate(25.1, 60.1, 1.0), new Coordinate(25.2, 60.2, 2.0))));

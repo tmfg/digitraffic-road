@@ -1,16 +1,20 @@
 package fi.livi.digitraffic.tie.dao.maintenance;
 
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.locationtech.jts.geom.Geometry;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -24,6 +28,8 @@ import fi.livi.digitraffic.tie.model.maintenance.MaintenanceTrackingTask;
 
 @Repository
 public class MaintenanceTrackingDao {
+
+    private static final Logger log = LoggerFactory.getLogger(MaintenanceTrackingDao.class);
 
     public static final String STATE_ROADS_DOMAIN = "state-roads";
     public static final String GENERIC_ALL_DOMAINS = "all";
@@ -140,12 +146,16 @@ public class MaintenanceTrackingDao {
                 .replace("CREATED_AFTER_QUERY", createdAfter != null ? CREATED_AFTER_QUERY : "")
                 .replace("CREATED_BEFORE_QUERY", createdBefore != null ? CREATED_BEFORE_QUERY : "");
 
-        return jdbcTemplate.query(QUERY_SQL, paramSource, (rs, rowNum) -> {
+        final List<MaintenanceTrackingFeatureV1> trackings = jdbcTemplate.query(QUERY_SQL, paramSource, (rs, rowNum) -> {
 
+                final fi.livi.digitraffic.tie.metadata.geojson.Geometry<?> geometry = readGeometryOrNull(rs, "geometryWkb");
+                if (geometry == null) {
+                    return null;
+                }
                 final Instant modified = rs.getObject("modified", OffsetDateTime.class).toInstant();
 
                 return new MaintenanceTrackingFeatureV1(
-                    PostgisGeometryUtils.convertWkbToGeoJSONGeometry(rs.getBytes("geometryWkb")),
+                    geometry,
                     new fi.livi.digitraffic.tie.dto.maintenance.v1.MaintenanceTrackingPropertiesV1(
                         rs.getLong("id"),
                         rs.getObject("previousId", Long.class),
@@ -160,6 +170,7 @@ public class MaintenanceTrackingDao {
                         modified)
                     );
             });
+        return trackings.stream().filter(Objects::nonNull).toList();
     }
 
     public List<MaintenanceTrackingLatestFeatureV1> findLatestByAgeAndBoundingBoxAndTasks(final Instant endFrom, final Instant endTo, final Geometry area,
@@ -189,8 +200,13 @@ public class MaintenanceTrackingDao {
 
                 final Instant modified = rs.getObject("modified", OffsetDateTime.class).toInstant();
 
+                final fi.livi.digitraffic.tie.metadata.geojson.Geometry<?> lastPoint = readGeometryOrNull(rs, "lastPointWkb");
+                if (lastPoint == null) {
+                    return null;
+                }
+
                 return new MaintenanceTrackingLatestFeatureV1(
-                    PostgisGeometryUtils.convertWkbToGeoJSONGeometry(rs.getBytes("lastPointWkb")),
+                    lastPoint,
                     new fi.livi.digitraffic.tie.dto.maintenance.v1.MaintenanceTrackingLatestPropertiesV1(
                         rs.getLong("id"),
                         rs.getObject("endTime", OffsetDateTime.class).toInstant(),
@@ -201,7 +217,20 @@ public class MaintenanceTrackingDao {
                         rs.getString("source"),
                         modified)
                 );
-            });
+            }).stream().filter(Objects::nonNull).toList();
+    }
+
+    /**
+     * Invalid geometry (for example coordinate values that are not WGS84) must not fail the whole query.
+     * The tracking is skipped and logged instead.
+     */
+    private static fi.livi.digitraffic.tie.metadata.geojson.Geometry<?> readGeometryOrNull(final ResultSet rs, final String wkbColumn) throws SQLException {
+        try {
+            return PostgisGeometryUtils.convertWkbToGeoJSONGeometry(rs.getBytes(wkbColumn));
+        } catch (final IllegalArgumentException e) {
+            log.error("method=readGeometryOrNull Skipping maintenance tracking with invalid geometry id={}", rs.getLong("id"), e);
+            return null;
+        }
     }
 
     private Timestamp toTimestamp(final Instant time) {
@@ -219,10 +248,14 @@ public class MaintenanceTrackingDao {
         return jdbcTemplate.query(QUERY_SQL,paramSource, (final ResultSet rs) -> {
             if (rs.next()) {
 
+                final fi.livi.digitraffic.tie.metadata.geojson.Geometry<?> geometry = readGeometryOrNull(rs, "geometryWkb");
+                if (geometry == null) {
+                    return null;
+                }
                 final Instant modified = rs.getObject("modified", OffsetDateTime.class).toInstant();
 
                 return new MaintenanceTrackingFeatureV1(
-                    PostgisGeometryUtils.convertWkbToGeoJSONGeometry(rs.getBytes("geometryWkb")),
+                    geometry,
                     new fi.livi.digitraffic.tie.dto.maintenance.v1.MaintenanceTrackingPropertiesV1(
                         rs.getLong("id"),
                         rs.getObject("previousId", Long.class),

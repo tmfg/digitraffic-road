@@ -38,6 +38,8 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectReader;
 import tools.jackson.databind.json.JsonMapper;
 
+import fi.livi.digitraffic.tie.metadata.geojson.compact.CompactLineString;
+import fi.livi.digitraffic.tie.metadata.geojson.compact.FlatCoordinateList;
 import fi.livi.digitraffic.tie.metadata.geojson.converter.CoordinateConverter;
 
 /**
@@ -84,10 +86,15 @@ public class PostgisGeometryUtils {
                 return (T) new fi.livi.digitraffic.tie.metadata.geojson.Point(new ArrayList<>());
             }
             final Coordinate coordinate = point.getCoordinate();
+            FlatCoordinateList.requireValidValue(coordinate.getX());
+            FlatCoordinateList.requireValidValue(coordinate.getY());
+            if (!Double.isNaN(coordinate.getZ())) {
+                FlatCoordinateList.requireValidValue(coordinate.getZ());
+            }
             return (T) new fi.livi.digitraffic.tie.metadata.geojson.Point(coordinate.getX(), coordinate.getY(),
                                                                           Double.isNaN(coordinate.getZ()) ? null : coordinate.getZ());
         } else if (geometry instanceof final LineString lineString) {
-            return (T) new fi.livi.digitraffic.tie.metadata.geojson.LineString(toCoordinateLists(lineString));
+            return (T) toCompactLineString(lineString);
         } else if (geometry instanceof final MultiLineString multiLineString) {
             final List<List<List<Double>>> lineStrings = new ArrayList<>(multiLineString.getNumGeometries());
             for (int i = 0; i < multiLineString.getNumGeometries(); i++) {
@@ -96,6 +103,21 @@ public class PostgisGeometryUtils {
             return (T) new fi.livi.digitraffic.tie.metadata.geojson.MultiLineString(lineStrings);
         }
         throw new IllegalArgumentException("Unsupported geometry type " + geometry.getGeometryType());
+    }
+
+    private static CompactLineString toCompactLineString(final LineString lineString) {
+        final int dimensions = lineString.getCoordinateSequence().hasZ() ? 3 : 2;
+        final Coordinate[] coordinates = lineString.getCoordinates();
+        final double[] values = new double[coordinates.length * dimensions];
+        int valueIndex = 0;
+        for (final Coordinate coordinate : coordinates) {
+            values[valueIndex++] = coordinate.getX();
+            values[valueIndex++] = coordinate.getY();
+            if (dimensions == 3) {
+                values[valueIndex++] = Double.isNaN(coordinate.getZ()) ? 0.0 : coordinate.getZ();
+            }
+        }
+        return new CompactLineString(values, dimensions);
     }
 
     private static List<List<Double>> toCoordinateLists(final LineString lineString) {
