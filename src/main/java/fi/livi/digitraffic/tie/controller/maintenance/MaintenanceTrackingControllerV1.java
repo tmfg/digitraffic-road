@@ -97,18 +97,15 @@ public class MaintenanceTrackingControllerV1 {
         Arrays.stream(MaintenanceTrackingTask.values()).collect(Collectors.toSet());
 
     public enum FromToParamType {
-        END_TIME("end"),
-        CREATED_TIME("created");
+        END_TIME("endFrom", "endBefore"),
+        CREATED_TIME("createdAfter", "createdBefore");
 
-        private final String name;
+        private final String fromName;
+        private final String toName;
 
-        FromToParamType(final String name) {
-            this.name = name;
-        }
-
-        @Override
-        public String toString() {
-            return name;
+        FromToParamType(final String fromName, final String toName) {
+            this.fromName = fromName;
+            this.toName = toName;
         }
     }
 
@@ -121,7 +118,7 @@ public class MaintenanceTrackingControllerV1 {
     @ApiResponses(@ApiResponse(responseCode = HTTP_OK, description = "Successful retrieval of maintenance tracking latest routes"))
     public MaintenanceTrackingLatestFeatureCollectionV1 findLatestMaintenanceTrackings(
 
-        @Parameter(description = "Return routes which have completed onwards from the given time (inclusive). Default is -1h from now and maximum -24h.")
+        @Parameter(description = "Return routes which have completed onwards from the given time (inclusive). Default is -" + MaintenanceTrackingWebDataServiceV1.DEFAULT_HOURS_OF_HISTORY + "h from now and maximum -24h.")
         @RequestParam(required = false)
         @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
         final Instant endFrom,
@@ -172,22 +169,22 @@ public class MaintenanceTrackingControllerV1 {
     @ApiResponses(@ApiResponse(responseCode = HTTP_OK, description = "Successful retrieval of maintenance tracking routes"))
     public MaintenanceTrackingFeatureCollectionV1 findMaintenanceTrackings(
 
-        @Parameter(description = "Return routes which have completed onwards from the given time (inclusive). Default is 24h in past and maximum interval between from and to is 24h.")
+        @Parameter(description = "Return routes which have completed onwards from the given time (inclusive). Default is " + MaintenanceTrackingWebDataServiceV1.DEFAULT_HOURS_OF_HISTORY + "h before endBefore (or before now, if endBefore is not given) and maximum interval between from and to is 24h.")
         @RequestParam(required = false)
         @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
         final Instant endFrom,
 
-        @Parameter(description = "Return routes which have completed before the given end time (exclusive). Default is now and maximum interval between from and to is 24h.")
+        @Parameter(description = "Return routes which have completed before the given end time (exclusive). Default is now plus a margin of " + MaintenanceTrackingWebDataServiceV1.FUTURE_MARGIN_HOURS + "h so that events near now are included. Maximum interval between from and to is 24h.")
         @RequestParam(required = false)
         @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
         final Instant endBefore,
 
-        @Parameter(description = "Return routes which have been created after the given time (exclusive). Maximum interval between createdFrom and createdTo is 24h.")
+        @Parameter(description = "Return routes which have been created after the given time (exclusive). Maximum interval between createdAfter and createdBefore is 24h. A route can become visible a few seconds after its created time, so leave a safety margin when querying.")
         @RequestParam(required = false)
         @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
         final Instant createdAfter,
 
-        @Parameter(description = "Return routes which have been created before the given time (exclusive). Maximum interval between createdFrom and createdTo is 24h.")
+        @Parameter(description = "Return routes which have been created before the given time (exclusive). Maximum interval between createdAfter and createdBefore is 24h. A route can become visible a few seconds after its created time, so leave a safety margin when querying.")
         @RequestParam(required = false)
         @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
         final Instant createdBefore,
@@ -271,12 +268,12 @@ public class MaintenanceTrackingControllerV1 {
     public static void validateTimeBetweenFromAndToMaxHours(final Instant from, final Instant to, final int maxDiffHours, final FromToParamType paramType) {
         if (from != null && to != null) {
             if (from.isAfter(to)) {
-                throw new IllegalArgumentException(String.format("Time parameter %sFrom value must be before %sTo value.", paramType, paramType));
+                throw new IllegalArgumentException(String.format("Time parameter %s value must be before %s value.", paramType.fromName, paramType.toName));
             } else if (from.plus(maxDiffHours, HOURS).isBefore(to)) {
-                throw new IllegalArgumentException(String.format("Time between %sFrom and %sTo -parameter values must be less or equal to %d hours.", paramType, paramType, maxDiffHours));
+                throw new IllegalArgumentException(String.format("Time between %s and %s -parameter values must be less or equal to %d hours.", paramType.fromName, paramType.toName, maxDiffHours));
             }
         } else if (from != null && from.plus(maxDiffHours, HOURS).isBefore(Instant.now())) {
-            throw new IllegalArgumentException(String.format("When just %sFrom -parameter is given, it must be inside %d hours.", paramType, maxDiffHours));
+            throw new IllegalArgumentException(String.format("When just %s -parameter is given, it must be inside %d hours.", paramType.fromName, maxDiffHours));
         }
     }
 

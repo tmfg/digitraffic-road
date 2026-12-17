@@ -25,6 +25,7 @@ import static fi.livi.digitraffic.tie.service.maintenance.v1.MaintenanceTracking
 import static fi.livi.digitraffic.tie.service.maintenance.v1.MaintenanceTrackingServiceTestHelperV1.createWorkmachine;
 import static fi.livi.digitraffic.tie.service.maintenance.v1.MaintenanceTrackingServiceTestHelperV1.getEndTime;
 import static fi.livi.digitraffic.tie.service.maintenance.v1.MaintenanceTrackingServiceTestHelperV1.getStartTimeOneHourInPast;
+import static fi.livi.digitraffic.tie.service.maintenance.v1.MaintenanceTrackingServiceTestHelperV1.getTimeHoursInPast;
 import static fi.livi.digitraffic.tie.service.maintenance.v1.MaintenanceTrackingServiceTestHelperV1.getTaskSetWithIndex;
 import static fi.livi.digitraffic.tie.service.maintenance.v1.MaintenanceTrackingServiceTestHelperV1.getTaskWithIndex;
 import static java.util.Arrays.asList;
@@ -638,7 +639,7 @@ public class MaintenanceTrackingWebDataServiceV1Test extends AbstractRestWebTest
         // Get trackings and check second is created after first
         // and last update in data is same as created time of second
         final MaintenanceTrackingFeatureCollectionV1 fc = findMaintenanceTrackings(
-            null, null,
+            getStartTimeOneHourInPast().minusSeconds(60), null,
             null, null, Sets.newHashSet(STATE_ROADS_DOMAIN));
         assertCollectionSize(2, fc.getFeatures());
         final Instant lastUpdated = fc.getLastModified();
@@ -646,6 +647,37 @@ public class MaintenanceTrackingWebDataServiceV1Test extends AbstractRestWebTest
         final MaintenanceTrackingFeatureV1 second = fc.getFeatures().get(1);
         assertTrue(first.getProperties().created.isBefore(second.getProperties().created));
         assertEquals(lastUpdated, second.getProperties().created);
+    }
+
+    @Test
+    public void defaultTimeIntervalIsOneHour() {
+        final TyokoneenseurannanKirjausRequestSchema old =
+            createMaintenanceTrackingWithLineString(getTimeHoursInPast(3), 10, 1, 1, createWorkMachines(1), ASFALTOINTI);
+        final TyokoneenseurannanKirjausRequestSchema recent =
+            createMaintenanceTrackingWithLineString(getTimeHoursInPast(1).plus(40, ChronoUnit.MINUTES), 10, 1, 1, createWorkMachines(1), ASFALTOINTI);
+        testHelper.saveTrackingDataAsObservations(old);
+        testHelper.saveTrackingDataAsObservations(recent);
+        testHelper.handleUnhandledWorkMachineObservations(1000);
+        flushCommitEndTransactionAndStartNew(entityManager);
+
+        final List<MaintenanceTrackingFeatureV1> features =
+            findMaintenanceTrackings(null, null, null, null, Sets.newHashSet(STATE_ROADS_DOMAIN)).getFeatures();
+
+        assertCollectionSize(1, features);
+    }
+
+    @Test
+    public void defaultTimeIntervalIsCountedFromEndBefore() {
+        final Instant start = getTimeHoursInPast(5);
+        final TyokoneenseurannanKirjausRequestSchema tracking =
+            createMaintenanceTrackingWithLineString(start, 10, 1, 1, createWorkMachines(1), ASFALTOINTI);
+        testHelper.saveTrackingDataAsObservations(tracking);
+        testHelper.handleUnhandledWorkMachineObservations(1000);
+        flushCommitEndTransactionAndStartNew(entityManager);
+
+        final Set<String> domains = Sets.newHashSet(STATE_ROADS_DOMAIN);
+        assertCollectionSize(1, findMaintenanceTrackings(null, start.plus(30, ChronoUnit.MINUTES), null, null, domains).getFeatures());
+        assertCollectionSize(0, findMaintenanceTrackings(null, start.minus(2, ChronoUnit.HOURS), null, null, domains).getFeatures());
     }
 
     @Test

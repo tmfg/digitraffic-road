@@ -62,6 +62,12 @@ import fi.livi.digitraffic.tie.service.maintenance.MaintenanceTrackingUpdateServ
 public class MaintenanceTrackingWebDataServiceV1 {
 
     private static final Logger log = LoggerFactory.getLogger(MaintenanceTrackingWebDataServiceV1.class);
+
+    /** Hours of history used when the query has no time limits */
+    public static final int DEFAULT_HOURS_OF_HISTORY = 1;
+
+    /** Hours added to now as the default end of the interval, so that events near now in the future are also fetched */
+    public static final int FUTURE_MARGIN_HOURS = 1;
     private final MaintenanceTrackingRepository maintenanceTrackingRepository;
     private final MaintenanceTrackingObservationDataRepository maintenanceTrackingObservationDataRepository;
     private final MaintenanceTrackingDao maintenanceTrackingDao;
@@ -93,7 +99,7 @@ public class MaintenanceTrackingWebDataServiceV1 {
                                                                                             final Polygon normalizedArea,
                                                                                             final Set<MaintenanceTrackingTask> taskIds,
                                                                                             final Set<String> normalizedDomains) {
-        final Pair<Instant, Instant> fromTo = getFromAndToParamsIfNotSetWithHoursOfHistory(endFrom, 1);
+        final Pair<Instant, Instant> fromTo = getFromAndToParamsIfNotSetWithHoursOfHistory(endFrom, DEFAULT_HOURS_OF_HISTORY);
         final Instant lastUpdated = withoutNanos(maintenanceTrackingRepository.findLastUpdatedForDomain(normalizedDomains));
 
         final StopWatch start = StopWatch.createStarted();
@@ -120,7 +126,7 @@ public class MaintenanceTrackingWebDataServiceV1 {
                                                                                 final Set<MaintenanceTrackingTask> taskIds,
                                                                                 final Set<String> normalizedDomains) {
 
-        final Pair<Instant, Instant> fromTo = getFromAndToParamsIfNotSetWithHoursOfHistory(endFrom, endBefore, createdAfter, createdBefore, 24);
+        final Pair<Instant, Instant> fromTo = getFromAndToParamsIfNotSetWithHoursOfHistory(endFrom, endBefore, createdAfter, createdBefore, DEFAULT_HOURS_OF_HISTORY);
         final Instant lastUpdated = maintenanceTrackingRepository.findLastUpdatedForDomain(normalizedDomains);
 
         final StopWatch start = StopWatch.createStarted();
@@ -201,17 +207,18 @@ public class MaintenanceTrackingWebDataServiceV1 {
     }
 
     private static Pair<Instant, Instant> getFromAndToParamsIfNotSetWithHoursOfHistory(final Instant from, final Instant to,
-                                                                                       final Instant createdFrom, final Instant createdTo,
+                                                                                       final Instant createdAfter, final Instant createdBefore,
                                                                                        final int defaultHoursOfHistory) {
         // If created time limit is given, then from and to can be as they are
-        if (createdFrom != null || createdTo != null) {
+        if (createdAfter != null || createdBefore != null) {
             return Pair.of(from, to);
         }
         // Make sure newest is also fetched
         final Instant now = Instant.now();
-        final Instant fromParam = from != null ? from : now.minus(defaultHoursOfHistory, HOURS);
         // Just to be sure all events near now in future will be fetched
-        final Instant toParam = to != null ? to : now.plus(1, HOURS);
+        final Instant toParam = to != null ? to : now.plus(FUTURE_MARGIN_HOURS, HOURS);
+        // Default history is counted from the given end, so an old end time doesn't result an empty interval
+        final Instant fromParam = from != null ? from : (to != null ? to : now).minus(defaultHoursOfHistory, HOURS);
         return Pair.of(fromParam, toParam);
     }
 
