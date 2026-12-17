@@ -39,7 +39,6 @@ public class MaintenanceTrackingDao {
              , tracking.start_time AS startTime
              , tracking.end_time AS endTime
              , tracking.created AS created
-             , ST_AsGeoJSON(tracking.last_point) AS lastPointJson
              , tracking.direction
              , tracking.work_machine_id AS workMachineId
              , ARRAY_TO_STRING(tracking.tasks, ',') AS tasksAsString
@@ -50,7 +49,7 @@ public class MaintenanceTrackingDao {
 
     private static final String DTO_SELECT_FIELDS_WITH_LINE_STRING =
         DTO_SELECT_FIELDS_WITHOUT_LINE_STRING +
-        "     , ST_AsGeoJSON(tracking.geometry) AS geometryStringJson\n";
+        "     , ST_AsBinary(tracking.geometry) AS geometryWkb\n";
 
     private static final String DTO_TABLES = """
                     FROM maintenance_tracking tracking
@@ -64,6 +63,7 @@ public class MaintenanceTrackingDao {
 
     private static final String DTO_LAST_POINT_SQL =
         DTO_SELECT_FIELDS_WITHOUT_LINE_STRING +
+        "     , ST_AsBinary(tracking.last_point) AS lastPointWkb\n" +
         DTO_TABLES;
 
     private final NamedParameterJdbcTemplate jdbcTemplate;
@@ -145,7 +145,7 @@ public class MaintenanceTrackingDao {
                 final Instant modified = rs.getObject("modified", OffsetDateTime.class).toInstant();
 
                 return new MaintenanceTrackingFeatureV1(
-                    PostgisGeometryUtils.convertGeoJSONStringToGeoJSON(rs.getString("geometryStringJson")),
+                    PostgisGeometryUtils.convertWkbToGeoJSONGeometry(rs.getBytes("geometryWkb")),
                     new fi.livi.digitraffic.tie.dto.maintenance.v1.MaintenanceTrackingPropertiesV1(
                         rs.getLong("id"),
                         rs.getObject("previousId", Long.class),
@@ -190,7 +190,7 @@ public class MaintenanceTrackingDao {
                 final Instant modified = rs.getObject("modified", OffsetDateTime.class).toInstant();
 
                 return new MaintenanceTrackingLatestFeatureV1(
-                    PostgisGeometryUtils.convertGeoJSONStringToGeoJSON(rs.getString("lastPointJson")),
+                    PostgisGeometryUtils.convertWkbToGeoJSONGeometry(rs.getBytes("lastPointWkb")),
                     new fi.livi.digitraffic.tie.dto.maintenance.v1.MaintenanceTrackingLatestPropertiesV1(
                         rs.getLong("id"),
                         rs.getObject("endTime", OffsetDateTime.class).toInstant(),
@@ -222,7 +222,7 @@ public class MaintenanceTrackingDao {
                 final Instant modified = rs.getObject("modified", OffsetDateTime.class).toInstant();
 
                 return new MaintenanceTrackingFeatureV1(
-                    PostgisGeometryUtils.convertGeoJSONStringToGeoJSON(rs.getString("geometryStringJson")),
+                    PostgisGeometryUtils.convertWkbToGeoJSONGeometry(rs.getBytes("geometryWkb")),
                     new fi.livi.digitraffic.tie.dto.maintenance.v1.MaintenanceTrackingPropertiesV1(
                         rs.getLong("id"),
                         rs.getObject("previousId", Long.class),

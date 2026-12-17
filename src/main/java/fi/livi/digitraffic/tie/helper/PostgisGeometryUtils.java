@@ -18,12 +18,14 @@ import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.Geometry;
 import org.locationtech.jts.geom.GeometryCollection;
 import org.locationtech.jts.geom.LineString;
+import org.locationtech.jts.geom.MultiLineString;
 import org.locationtech.jts.geom.MultiPolygon;
 import org.locationtech.jts.geom.Point;
 import org.locationtech.jts.geom.Polygon;
 import org.locationtech.jts.geom.PrecisionModel;
 import org.locationtech.jts.geom.util.GeometryFixer;
 import org.locationtech.jts.io.ParseException;
+import org.locationtech.jts.io.WKBReader;
 import org.locationtech.jts.io.WKTReader;
 import org.locationtech.jts.io.geojson.GeoJsonReader;
 import org.locationtech.jts.io.geojson.GeoJsonWriter;
@@ -59,6 +61,53 @@ public class PostgisGeometryUtils {
 
     private static final ThreadLocal<WKTReader> wktGeometryReader =
             ThreadLocal.withInitial(() -> new WKTReader(JTS_GEOMETRY_FACTORY));
+
+    private static final ThreadLocal<WKBReader> wkbReader =
+            ThreadLocal.withInitial(() -> new WKBReader(JTS_GEOMETRY_FACTORY));
+
+    /**
+     * Converts WKB (PostGIS ST_AsBinary) directly to GeoJSON DTO geometry without the intermediate GeoJSON string.
+     * Supports Point, LineString and MultiLineString.
+     */
+    public static <T extends fi.livi.digitraffic.tie.metadata.geojson.Geometry<?>> T convertWkbToGeoJSONGeometry(final byte[] wkb) {
+        try {
+            return convertJtsToGeoJSONGeometry(wkbReader.get().read(wkb));
+        } catch (final ParseException e) {
+            throw new IllegalArgumentException("Failed to read WKB geometry", e);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T extends fi.livi.digitraffic.tie.metadata.geojson.Geometry<?>> T convertJtsToGeoJSONGeometry(final Geometry geometry) {
+        if (geometry instanceof final Point point) {
+            if (point.isEmpty()) {
+                return (T) new fi.livi.digitraffic.tie.metadata.geojson.Point(new ArrayList<>());
+            }
+            final Coordinate coordinate = point.getCoordinate();
+            return (T) new fi.livi.digitraffic.tie.metadata.geojson.Point(coordinate.getX(), coordinate.getY(),
+                                                                          Double.isNaN(coordinate.getZ()) ? null : coordinate.getZ());
+        } else if (geometry instanceof final LineString lineString) {
+            return (T) new fi.livi.digitraffic.tie.metadata.geojson.LineString(toCoordinateLists(lineString));
+        } else if (geometry instanceof final MultiLineString multiLineString) {
+            final List<List<List<Double>>> lineStrings = new ArrayList<>(multiLineString.getNumGeometries());
+            for (int i = 0; i < multiLineString.getNumGeometries(); i++) {
+                lineStrings.add(toCoordinateLists((LineString) multiLineString.getGeometryN(i)));
+            }
+            return (T) new fi.livi.digitraffic.tie.metadata.geojson.MultiLineString(lineStrings);
+        }
+        throw new IllegalArgumentException("Unsupported geometry type " + geometry.getGeometryType());
+    }
+
+    private static List<List<Double>> toCoordinateLists(final LineString lineString) {
+        final Coordinate[] coordinates = lineString.getCoordinates();
+        final List<List<Double>> result = new ArrayList<>(coordinates.length);
+        for (final Coordinate coordinate : coordinates) {
+            result.add(Double.isNaN(coordinate.getZ()) ?
+                       Arrays.asList(coordinate.getX(), coordinate.getY()) :
+                       Arrays.asList(coordinate.getX(), coordinate.getY(), coordinate.getZ()));
+        }
+        return result;
+    }
 
     private static final ObjectReader dtGeoJsonReader = JsonMapper.builder().build().readerFor(fi.livi.digitraffic.tie.metadata.geojson.Geometry.class);
 
