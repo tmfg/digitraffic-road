@@ -103,6 +103,11 @@ public class WeathercamPermissionControllerV1 {
         } else if (!thumbnail) {
             // If no versionId and not thumbnail, bad request
             return completedFuture(badRequestResponse());
+        } else if (!imageName.matches(weathercamS3Properties.getS3WeathercamKeyRegexp())) {
+            // Thumbnails without versionId only for current images (C1234567.jpg). No direct access to history
+            // files (C1234567-versions.jpg); their versions are served only with versionId after the permission check.
+            log.info("method=imageVersion Returning image-not-available placeholder for thumbnail of illegal image={}", imageName);
+            return completedFuture(imageNotAvailableResponse());
         }
 
         if (thumbnail) {
