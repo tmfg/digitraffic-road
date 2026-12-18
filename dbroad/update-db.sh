@@ -55,4 +55,4 @@ docker run --rm \
 --network=dbroad \
 -v ${SCRIPT_DIR}/conf/${ENVIRONMENT}:/flyway/conf \
 -v "${SCRIPT_DIR}/sql:/flyway/sql" \
-flyway/flyway:13.3.0-alpine@sha256:fb13953f16913efd313f202ec4b4ed34fd2ea14cc51401eb36ea9818c0df2918 ${COMMAND} ${OPTIONS}
+flyway/flyway:13.14.0-alpine@sha256:459c9b7dd3dbeb2750c96143117ecaec28960e61ec775d07b8c63744eba59393 ${COMMAND} ${OPTIONS}
