@@ -166,7 +166,10 @@ public class MaintenanceTrackingControllerV1 {
 
     @Operation(summary = "Road maintenance tracking routes")
     @RequestMapping(method = RequestMethod.GET, path = API_MAINTENANCE_V1_TRACKING_ROUTES, produces = APPLICATION_JSON_VALUE)
-    @ApiResponses(@ApiResponse(responseCode = HTTP_OK, description = "Successful retrieval of maintenance tracking routes"))
+    @ApiResponses({
+        @ApiResponse(responseCode = HTTP_OK, description = "Successful retrieval of maintenance tracking routes"),
+        @ApiResponse(responseCode = "429", description = "Too many concurrent long route requests. Retry after the time given in the Retry-After header.")
+    })
     public MaintenanceTrackingFeatureCollectionV1 findMaintenanceTrackings(
 
         @Parameter(description = "Return routes which have completed onwards from the given time (inclusive). Default is " + MaintenanceTrackingWebDataServiceV1.DEFAULT_HOURS_OF_HISTORY + "h before endBefore (or before now, if endBefore is not given) and maximum interval between from and to is 24h.")

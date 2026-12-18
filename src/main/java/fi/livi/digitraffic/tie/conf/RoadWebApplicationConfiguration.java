@@ -25,6 +25,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
 import org.springframework.http.MediaType;
 import org.springframework.http.converter.HttpMessageConverter;
 import org.springframework.http.converter.HttpMessageConverters;
@@ -43,6 +44,7 @@ import org.springframework.web.servlet.resource.TransformedResource;
 
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
@@ -59,10 +61,12 @@ public class RoadWebApplicationConfiguration implements WebMvcConfigurer {
     private final static String DATEX2_SCHEMA_ROOT_PATH = "/schemas/datex2";
     private final String dtDomainAndSchemaRootLocation;
     private final String dtDomain;
+    private final Environment environment;
 
     @Autowired
     public RoadWebApplicationConfiguration(final ConfigurableApplicationContext applicationContext,
                                            final @Value("${dt.domain.url}") String domainUrl) {
+        this.environment = applicationContext.getEnvironment();
 
         // For some reason @Value is not working on test
         final String schemaDomainUrl =
@@ -210,6 +214,9 @@ public class RoadWebApplicationConfiguration implements WebMvcConfigurer {
     public void addInterceptors(final InterceptorRegistry registry) {
         registry.addInterceptor(new AllowedParameterInterceptor());
         registry.addInterceptor(new DeprecationInterceptor());
+        registry.addInterceptor(new MaintenanceTrackingRoutesConcurrencyInterceptor(
+            environment.getRequiredProperty("maintenance.tracking.routes.limit.maxConcurrentHours", Integer.class),
+            Duration.ofHours(environment.getRequiredProperty("maintenance.tracking.routes.limit.minHours", Integer.class))));
     }
 
     /**
