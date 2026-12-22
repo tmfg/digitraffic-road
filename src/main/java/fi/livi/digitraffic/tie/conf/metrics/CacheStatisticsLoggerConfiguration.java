@@ -26,13 +26,9 @@ public class CacheStatisticsLoggerConfiguration {
         this.cacheManager = cacheManager;
     }
 
-    @Scheduled(fixedRate = 60000)
+    @Scheduled(fixedRate = 60, timeUnit = java.util.concurrent.TimeUnit.SECONDS)
     @NoJobLogging
     void cacheStats() {
-        if (cacheManager == null) {
-            log.error("method=cacheStats Failed to log cache stats as cacheManager is null");
-            return;
-        }
         try {
             cacheManager.getCacheNames().forEach(cn -> {
                 final CaffeineCache caffeineCache = (CaffeineCache) Objects.requireNonNull(cacheManager.getCache(cn));
