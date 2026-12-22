@@ -17,7 +17,6 @@ import java.util.concurrent.TimeUnit;
 @Configuration
 @EnableCaching
 public class RoadCacheConfiguration {
-
     public static final String CACHE_REVERSE_GEOCODE = "cacheReverseGeocode";
     public static final String CACHE_MAINTENANCE_ROUTES = "cacheMaintenanceTracking";
     public static final String CACHE_MAINTENANCE_ROUTES_LATES = "cacheMaintenanceTrackingLatest";
@@ -25,8 +24,6 @@ public class RoadCacheConfiguration {
     public static final String CACHE_FREE_FLOW_SPEEDS = "cacheFreeFlowSpeeds";
     public static final String CACHE_BEARING = "cacheBearing";
     public static final String CACHE_THUMBNAILS = "cacheThumbnails";
-
-
 
     @Bean(name = CACHE_REVERSE_GEOCODE)
     public CaffeineCache cacheGeocode(
