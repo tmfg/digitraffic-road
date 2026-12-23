@@ -3,6 +3,7 @@ on:
   schedule:
     - cron: "0 8 * * *" # UTC
   workflow_dispatch:
+permissions: {}
 jobs:
   fuzz:
     if: github.repository != 'tmfg/digitraffic-road'

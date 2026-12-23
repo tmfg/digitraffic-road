@@ -20,16 +20,6 @@ jobs:
         uses: tmfg/digitraffic-actions@24e33d7e6d14273dde9094c5172e8b440a70440c # log-workflow-inputs/v1
         with:
           inputs: ${{ toJSON(inputs) }}
-      - name: Create parameters.txt
-        run: |
-          echo "User ${{ github.actor }} started install on $(date)" > parameters.txt
-          echo "Environment ${{ github.event.inputs.env }}" >> parameters.txt
-          echo "config-repo-branch ${{ github.event.inputs.config-repo-branch }}" >> parameters.txt
-      - name: Upload parameters.txt
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: parameters.txt
-          path: parameters.txt
   image:
     if: github.repository != 'tmfg/digitraffic-road'
     runs-on: ubuntu-26.04
@@ -121,5 +111,10 @@ jobs:
           aws-region: ${{ secrets.AWS_REGION }}
 
       - name: Upload SBOM
+        env:
+          SBOM_BUCKET: ${{ fromJson(steps.sbom-config.outputs.common).bucketArn }}
+          SBOM_PREFIX: ${{ fromJson(steps.sbom-config.outputs.config)[github.event.inputs.env]['mosquitto'] }}
+          RUN_ID: ${{ github.run_id }}
+          SHA: ${{ github.sha }}
         run: |
-          aws s3 cp mosquitto-sbom.json s3://${{ fromJson(steps.sbom-config.outputs.common).bucketArn }}/${{ fromJson(steps.sbom-config.outputs.config)[github.event.inputs.env]['mosquitto'] }}/${{ github.run_id }}-${{ github.sha }}.json
+          aws s3 cp mosquitto-sbom.json "s3://$SBOM_BUCKET/$SBOM_PREFIX/$RUN_ID-$SHA.json"
